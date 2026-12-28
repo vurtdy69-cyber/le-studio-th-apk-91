@@ -2,7 +2,13 @@ package th.ledstudio
 
 import android.Manifest
 import android.annotation.SuppressLint
-import android.bluetooth.*
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothGatt
+import android.bluetooth.BluetoothGattCallback
+import android.bluetooth.BluetoothGattCharacteristic
+import android.bluetooth.BluetoothManager
+import android.bluetooth.BluetoothProfile
 import android.bluetooth.le.ScanCallback
 import android.bluetooth.le.ScanResult
 import android.content.Context
@@ -16,10 +22,11 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -32,7 +39,6 @@ import androidx.core.content.ContextCompat
 import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import java.util.UUID
 
 class MainActivity : ComponentActivity() {
 
@@ -75,7 +81,7 @@ class MainActivity : ComponentActivity() {
                         uuidText = targetUuidString.value,
                         statusLog = statusLogState.value,
                         onScanAndConnect = { checkPermissionsAndScan() },
-                        onSendText = { text, colorHex -> sendTextToPanel(text, colorHex) },
+                        onSendText = { text -> sendTextToPanel(text) },
                         onSendPresetAnimation = { animIndex -> sendAnimationIndex(animIndex) }
                     )
                 }
@@ -177,7 +183,7 @@ class MainActivity : ComponentActivity() {
         })
     }
 
-    private fun sendTextToPanel(text: String, colorHex: String) {
+    private fun sendTextToPanel(text: String) {
         val gatt = bluetoothGatt ?: return
         val char = targetCharacteristic ?: return
 
@@ -214,49 +220,5 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    @SuppressLint("MissingPermission")
-    private suspend fun writeChunkedData(
-        gatt: BluetoothGatt,
-        char: BluetoothGattCharacteristic,
-        data: ByteArray
-    ) {
-        val chunkSize = 20
-        var offset = 0
-        while (offset < data.size) {
-            val end = (offset + chunkSize).coerceAtMost(data.size)
-            val chunk = data.copyOfRange(offset, end)
-            char.value = chunk
-            char.writeType = BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
-            gatt.writeCharacteristic(char)
-            delay(25)
-            offset += chunkSize
-        }
-    }
-
-    override fun onDestroy() {
-        super.onDestroy()
-        try {
-            bluetoothGatt?.close()
-        } catch (_: Exception) {}
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun MainScreen(
-    isConnected: Boolean,
-    deviceName: String,
-    uuidText: String,
-    statusLog: String,
-    onScanAndConnect: () -> Unit,
-    onSendText: (String, String) -> Unit,
-    onSendPresetAnimation: (Int) -> Unit
-) {
-    var inputText by remember { mutableStateOf("HELLO LED") }
-    val categories = listOf("แอนิเมชันรถยนต์", "ป้ายจราจร", "เทศกาล", "สร้างสรรค์")
-    var selectedCategory by remember { mutableStateOf(0) }
-
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("LED Studio TR2310 (64x20)", color = Color.White, fontWeight = FontWeight.Bold)
+   
+    
